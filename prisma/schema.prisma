@@ -150,9 +150,13 @@ model Product {
   @@map("products")
 }
 
+
 model ProductImage {
-  id       String @id @default(uuid())
-  imageUrl String
+  id        String  @id @default(uuid())
+  imageUrl  String
+  mediaType String  @default("IMAGE")
+  isCover   Boolean @default(false)
+  order     Int     @default(0)
 
   productId String
   product   Product @relation(fields: [productId], references: [id])
@@ -161,6 +165,7 @@ model ProductImage {
 
   @@map("product_images")
 }
+
 
 model Favorite {
   id String @id @default(uuid())
