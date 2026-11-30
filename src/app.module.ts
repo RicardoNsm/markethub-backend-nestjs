@@ -5,7 +5,6 @@ import { AppController } from './app.controller'
 import { AppService } from './app.service'
 import { RequestContextService } from './common/services/request-context/request-context.service'
 import { ShopeeModule } from './modules/affiliates/integrations/shopee/shopee.module'
-import { ShopeeService } from './modules/affiliates/integrations/shopee/shopee.service'
 import { AuthModule } from './modules/auth/auth.module'
 import { CartsModule } from './modules/carts/carts.module'
 import { CategorysController } from './modules/categorys/categorys.controller'
@@ -14,7 +13,6 @@ import { CategorysService } from './modules/categorys/categorys.service'
 import { FavoritesModule } from './modules/favorites/favorites.module'
 import { FinanceModule } from './modules/finance/finance.module'
 import { TransactionService } from './modules/finance/transaction.service'
-import { WalletService } from './modules/finance/wallet.service'
 import { ProductsModule } from './modules/products/products.module'
 import { SalesModule } from './modules/sales/sales.module'
 import { StoresModule } from './modules/stores/stores.module'
@@ -46,8 +44,6 @@ import { PrismaService } from './prisma/prisma.service'
     PrismaService,
     RequestContextService,
     CategorysService,
-    ShopeeService,
-    WalletService,
     TransactionService,
   ],
 })
