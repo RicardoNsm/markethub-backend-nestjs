@@ -207,6 +207,18 @@ Todas as rotas do carrinho exigem autenticação JWT.
 | DELETE | `/v1/carts/:productId` | Remove um produto específico |
 | DELETE | `/v1/carts` | Remove todos os produtos do carrinho |
 
+### 💰 Financeiro e afiliados
+
+As conversões Shopee são sincronizadas na inicialização e a cada hora, consultando os últimos 30 dias. O `utmContent` da conversão é associado ao `trackingId` de um link ou produto; pedidos repetidos atualizam a venda existente, e somente comissões aprovadas compõem o saldo da carteira.
+
+As rotas financeiras exigem autenticação JWT:
+
+| **Método** | **Rota** | **Descrição** |
+|---|---|---|
+| GET | `/v1/finance/wallet` | Consulta o saldo da carteira |
+| GET | `/v1/finance/wallet/transactions` | Lista até 50 vendas do usuário |
+| GET | `/v1/finance/dashboard` | Retorna saldo, comissões aprovadas e pendentes, contagem e vendas recentes |
+
 #### Adicionar produto ao carrinho
 
 **POST** `/v1/carts`
