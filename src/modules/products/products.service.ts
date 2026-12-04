@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+
 import { Prisma } from '@prisma/client'
 import { RequestContextService } from '../../common/services/request-context/request-context.service'
 import { PrismaService } from '../../prisma/prisma.service'
@@ -7,7 +12,51 @@ import { generateTrackingId } from '../affiliates/integrations/shopee/utils/gene
 import { UsersService } from '../users/users.service'
 import { ProductsRequestDTO } from './products.dto'
 
-//falta finalizar
+type ProductMediaData = {
+  imageUrl: string
+  mediaType: string
+  isCover: boolean
+  order: number
+}
+
+// Converte o formato antigo e o novo para o formato do banco.
+function normalizeMedia(
+  data: ProductsRequestDTO,
+): ProductMediaData[] | undefined {
+  if (data.media !== undefined) {
+    const covers = data.media.filter((item) => item.isCover === true)
+
+    if (data.media.length > 0 && covers.length !== 1) {
+      throw new BadRequestException(
+        'O produto deve possuir exatamente uma mídia de capa.',
+      )
+    }
+
+    if (covers.some((item) => item.mediaType !== 'IMAGE')) {
+      throw new BadRequestException(
+        'A capa do produto precisa ser uma imagem.',
+      )
+    }
+
+    return data.media.map((item, index) => ({
+      imageUrl: item.url,
+      mediaType: item.mediaType,
+      isCover: item.isCover ?? false,
+      order: item.order ?? index,
+    }))
+  }
+
+  if (data.images !== undefined) {
+    return data.images.map((url, index) => ({
+      imageUrl: url,
+      mediaType: 'IMAGE',
+      isCover: index === 0,
+      order: index,
+    }))
+  }
+
+  return undefined
+}
 
 @Injectable()
 export class ProductsService {
@@ -21,18 +70,24 @@ export class ProductsService {
   findAll() {
     return this.prisma.product.findMany({
       include: {
-        images: true,
+        images: {
+          orderBy: {
+            order: 'asc',
+          },
+        },
       },
     })
   }
 
   findById(id: string) {
     return this.prisma.product.findFirst({
-      where: {
-        id,
-      },
+      where: { id },
       include: {
-        images: true,
+        images: {
+          orderBy: {
+            order: 'asc',
+          },
+        },
       },
     })
   }
@@ -42,10 +97,14 @@ export class ProductsService {
 
     return this.prisma.product.findMany({
       where: {
-        userId: userId,
+        userId,
       },
       include: {
-        images: true,
+        images: {
+          orderBy: {
+            order: 'asc',
+          },
+        },
       },
     })
   }
@@ -56,7 +115,7 @@ export class ProductsService {
     const user = await this.userService.findById(userId)
 
     if (!user) {
-      throw new Error('Usuário não encontrado')
+      throw new NotFoundException('Usuário não encontrado.')
     }
 
     if (!user.stores || user.stores.length === 0) {
@@ -66,7 +125,9 @@ export class ProductsService {
     }
 
     if (!data.categoryId) {
-      throw new BadRequestException('A categoria do produto é obrigatória.')
+      throw new BadRequestException(
+        'A categoria do produto é obrigatória.',
+      )
     }
 
     const category = await this.prisma.category.findUnique({
@@ -80,6 +141,8 @@ export class ProductsService {
 
     const storeId = user.stores[0].id
 
+    const mediaItems = normalizeMedia(data)
+
     let affiliateData = {
       affiliateUrl: null as string | null,
       trackingId: null as string | null,
@@ -91,7 +154,11 @@ export class ProductsService {
     if (data.productUrl.includes('shopee.com.br')) {
       const trackingId = generateTrackingId()
 
-      const shopee = await this.shopeeService.generateAffiliateLink(data.productUrl, trackingId)
+      const shopee =
+        await this.shopeeService.generateAffiliateLink(
+          data.productUrl,
+          trackingId,
+        )
 
       affiliateData = {
         affiliateUrl: shopee.affiliateUrl,
@@ -109,31 +176,33 @@ export class ProductsService {
         description: data.description,
         price: data.price,
         stock: data.stock,
-        userId: userId,
-        storeId: storeId,
+        userId,
+        storeId,
         categoryId: data.categoryId,
 
         ...affiliateData,
 
-        images: data.images
+        images: mediaItems?.length
           ? {
-              create: data.images.map((url) => ({
-                imageUrl: url,
-              })),
+              create: mediaItems,
             }
           : undefined,
       } as Prisma.ProductUncheckedCreateInput,
       include: {
-        images: true,
+        images: {
+          orderBy: {
+            order: 'asc',
+          },
+        },
       },
     })
   }
 
-  update(id: string, data: ProductsRequestDTO) {
+  async update(id: string, data: ProductsRequestDTO) {
+    const mediaItems = normalizeMedia(data)
+
     return this.prisma.product.update({
-      where: {
-        id,
-      },
+      where: { id },
       data: {
         name: data.name,
         description: data.description,
@@ -145,9 +214,20 @@ export class ProductsService {
             connect: { id: data.categoryId },
           },
         }),
+
+        ...(mediaItems !== undefined && {
+          images: {
+            deleteMany: {},
+            create: mediaItems,
+          },
+        }),
       },
       include: {
-        images: true,
+        images: {
+          orderBy: {
+            order: 'asc',
+          },
+        },
       },
     })
   }
@@ -158,14 +238,15 @@ export class ProductsService {
         where: { id },
       })
     } catch (error) {
-      // Verifica se o erro veio do Prisma e se é o erro de requisição conhecida
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === 'P2025') {
-          throw new NotFoundException(`Produto com o ID ${id} não foi encontrado.`)
-        }
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(
+          `Produto com o ID ${id} não foi encontrado.`,
+        )
       }
 
-      // Se for qualquer outro erro desconhecido, lança ele adiante
       throw error
     }
   }
