@@ -77,7 +77,7 @@ export class CloudinaryService {
         },
         (error, result) => {
           if (error || !result) {
-            return reject(
+           return reject(
               new InternalServerErrorException(
                 'Não foi possível enviar a mídia para o Cloudinary.',
               ),

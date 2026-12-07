@@ -66,7 +66,7 @@ export class ProductsController {
       properties: {
         file: {
           type: 'string',
-          format: 'binary',
+          format: 'binary', 
         },
       },
     },
